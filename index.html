@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mini Games Arcade</title>
+<meta name="claude:search" content="A small arcade page with five basic games: Tic-Tac-Toe against the computer, Guess the Number, Memory Match, Snake and Whack-a-Mole. Everything runs in the browser. Simple, colourful and playable on phone or desktop.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f5f3ee;--card:#fff;--ink:#1f2430;--mut:#6b7280;--acc:#4f46e5;--acc2:#e0e7ff;--line:#d9d6cf;--ok:#16a34a;--bad:#dc2626;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14161c;--card:#1e222b;--ink:#eceff4;--mut:#9aa3b2;--acc:#818cf8;--acc2:#2b2f4a;--line:#333949;--ok:#4ade80;--bad:#f87171}}
+:root[data-theme="dark"]{--bg:#14161c;--card:#1e222b;--ink:#eceff4;--mut:#9aa3b2;--acc:#818cf8;--acc2:#2b2f4a;--line:#333949;--ok:#4ade80;--bad:#f87171}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:460px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+nav button,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer}
+nav button.on,.btn.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+section{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:center}
+section.on{display:block}
+h2{margin:0 0 4px;font-size:1.15rem}
+.msg{min-height:1.6em;color:var(--mut);margin:6px 0 12px}
+.grid{display:grid;gap:8px;margin:0 auto 12px}
+.cell{aspect-ratio:1;font-size:2rem;font-weight:700;border:1px solid var(--line);background:var(--acc2);color:var(--ink);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#ttt{grid-template-columns:repeat(3,1fr);max-width:300px}
+#mem{grid-template-columns:repeat(4,1fr);max-width:340px}
+#mole{grid-template-columns:repeat(3,1fr);max-width:300px}
+.hole{background:#8b6b4a22;font-size:2.4rem}
+canvas{width:100%;max-width:300px;aspect-ratio:1;border:1px solid var(--line);border-radius:12px;background:var(--acc2);touch-action:none}
+input{font:inherit;padding:8px 10px;width:110px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);text-align:center}
+.pad{display:grid;grid-template-columns:repeat(3,56px);gap:6px;justify-content:center;margin-top:10px}
+.pad .btn{padding:10px 0}
+.good{color:var(--ok)}.warn{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+<h1>🎮 Mini Games Arcade</h1>
+<nav id="tabs"></nav>
+
+<section id="g0"><h2>Tic-Tac-Toe</h2><div class="msg" id="tm">You are X. Your move.</div>
+<div class="grid" id="ttt"></div><button class="btn" onclick="tReset()">New game</button></section>
+
+<section id="g1"><h2>Guess the Number</h2><div class="msg" id="gm">I’m thinking of a number from 1 to 100.</div>
+<input id="gi" type="number" min="1" max="100" placeholder="1–100"> <button class="btn pri" onclick="gGuess()">Guess</button>
+<p class="msg" id="gt">Tries: 0</p><button class="btn" onclick="gReset()">New number</button></section>
+
+<section id="g2"><h2>Memory Match</h2><div class="msg" id="mm">Moves: 0</div>
+<div class="grid" id="mem"></div><button class="btn" onclick="mReset()">Shuffle</button></section>
+
+<section id="g3"><h2>Snake</h2><div class="msg" id="sm">Arrow keys or the buttons. Score: 0</div>
+<canvas id="cv" width="300" height="300"></canvas>
+<div class="pad"><span></span><button class="btn" onclick="dir(0,-1)">↑</button><span></span>
+<button class="btn" onclick="dir(-1,0)">←</button><button class="btn" onclick="dir(0,1)">↓</button><button class="btn" onclick="dir(1,0)">→</button></div>
+<p><button class="btn pri" onclick="sStart()">Start</button></p></section>
+
+<section id="g4"><h2>Whack-a-Mole</h2><div class="msg" id="wm">Score: 0 · Time: 30</div>
+<div class="grid" id="mole"></div><button class="btn pri" onclick="wStart()">Start</button></section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+const names=['Tic-Tac-Toe','Guess','Memory','Snake','Whack-a-Mole'];
+let cur=0;
+function show(i){cur=i;document.querySelectorAll('section').forEach((s,k)=>s.classList.toggle('on',k===i));
+document.querySelectorAll('#tabs button').forEach((b,k)=>b.classList.toggle('on',k===i));
+if(i!==3)clearInterval(sT);if(i!==4)wStop();}
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);$('#tabs').appendChild(b)});
+
+/* 1 Tic-Tac-Toe */
+let tb,tOver;const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const win=b=>{for(const[a,c,d]of L)if(b[a]&&b[a]===b[c]&&b[a]===b[d])return b[a];return b.every(x=>x)?'draw':null};
+for(let i=0;i<9;i++){const c=document.createElement('button');c.className='cell';c.onclick=()=>tPlay(i);$('#ttt').appendChild(c)}
+function tDraw(){document.querySelectorAll('#ttt .cell').forEach((c,i)=>c.textContent=tb[i]||'')}
+function tEnd(){const w=win(tb);if(!w)return false;tOver=true;$('#tm').textContent=w==='draw'?'It’s a draw!':(w==='X'?'You win! 🎉':'Computer wins.');return true}
+function tPlay(i){if(tOver||tb[i])return;tb[i]='X';tDraw();if(tEnd())return;
+const free=tb.map((v,k)=>v?null:k).filter(k=>k!==null);
+const find=p=>free.find(k=>{const t=[...tb];t[k]=p;return win(t)===p});
+let m=find('O');if(m===undefined)m=find('X');if(m===undefined)m=tb[4]?undefined:4;
+if(m===undefined)m=free[Math.floor(Math.random()*free.length)];
+tb[m]='O';tDraw();tEnd()}
+function tReset(){tb=Array(9).fill(null);tOver=false;$('#tm').textContent='You are X. Your move.';tDraw()}
+
+/* 2 Guess */
+let sec,tries;
+function gReset(){sec=1+Math.floor(Math.random()*100);tries=0;$('#gm').textContent='I’m thinking of a number from 1 to 100.';$('#gm').className='msg';$('#gt').textContent='Tries: 0';$('#gi').value=''}
+function gGuess(){const v=+$('#gi').value;if(!v||v<1||v>100){$('#gm').textContent='Enter a number from 1 to 100.';return}
+tries++;$('#gt').textContent='Tries: '+tries;const m=$('#gm');
+if(v===sec){m.textContent='Correct! 🎉 You got it in '+tries+'.';m.className='msg good'}
+else{m.textContent=v<sec?'Too low. Go higher.':'Too high. Go lower.';m.className='msg warn'}
+$('#gi').value=''}
+$('#gi').addEventListener('keydown',e=>{if(e.key==='Enter')gGuess()});
+
+/* 3 Memory */
+let mc,first=null,lock=false,moves=0,pairs=0;
+function mReset(){const e=['🍎','🚀','🐱','⚽','🎸','🌵','🍕','🌙'];mc=[...e,...e].sort(()=>Math.random()-.5);
+first=null;lock=false;moves=0;pairs=0;$('#mm').textContent='Moves: 0';const g=$('#mem');g.innerHTML='';
+mc.forEach((v,i)=>{const b=document.createElement('button');b.className='cell';b.textContent='?';b.onclick=()=>mFlip(i,b);g.appendChild(b)})}
+function mFlip(i,b){if(lock||b.dataset.done||first&&first.i===i)return;b.textContent=mc[i];
+if(!first){first={i,b};return}
+moves++;$('#mm').textContent='Moves: '+moves;
+if(mc[first.i]===mc[i]){first.b.dataset.done=b.dataset.done=1;first=null;if(++pairs===8)$('#mm').textContent='You won in '+moves+' moves! 🎉'}
+else{lock=true;const f=first;first=null;setTimeout(()=>{f.b.textContent='?';b.textContent='?';lock=false},700)}}
+
+/* 4 Snake */
+const cv=$('#cv'),cx=cv.getContext('2d'),N=15,S=20;let sn,fd,dx,dy,sc,sT,nd;
+function dir(x,y){if(x===-dx&&y===-dy&&sn&&sn.length>1)return;nd=[x,y]}
+function sStart(){sn=[{x:7,y:7},{x:6,y:7}];dx=1;dy=0;nd=[1,0];sc=0;food();clearInterval(sT);$('#sm').textContent='Score: 0';sT=setInterval(step,120)}
+function food(){do{fd={x:Math.floor(Math.random()*N),y:Math.floor(Math.random()*N)}}while(sn.some(p=>p.x===fd.x&&p.y===fd.y))}
+function step(){[dx,dy]=nd;const h={x:sn[0].x+dx,y:sn[0].y+dy};
+if(h.x<0||h.y<0||h.x>=N||h.y>=N||sn.some(p=>p.x===h.x&&p.y===h.y)){clearInterval(sT);$('#sm').textContent='Game over! Score: '+sc;return}
+sn.unshift(h);if(h.x===fd.x&&h.y===fd.y){sc++;$('#sm').textContent='Score: '+sc;food()}else sn.pop();sDraw()}
+function sDraw(){cx.clearRect(0,0,300,300);cx.fillStyle='#ef4444';cx.fillRect(fd.x*S+2,fd.y*S+2,S-4,S-4);
+cx.fillStyle='#22c55e';sn.forEach((p,i)=>{cx.globalAlpha=i?1:.8;cx.fillRect(p.x*S+1,p.y*S+1,S-2,S-2)});cx.globalAlpha=1}
+addEventListener('keydown',e=>{if(cur!==3)return;const k={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]}[e.key];
+if(k){e.preventDefault();dir(...k)}});
+
+/* 5 Whack-a-Mole */
+let ws=0,wt=30,wI,wM,wOn=false,wc=[];
+for(let i=0;i<9;i++){const b=document.createElement('button');b.className='cell hole';b.onclick=()=>{if(wOn&&i===wM){ws++;wM=-1;wDraw();wInfo()}};$('#mole').appendChild(b);wc.push(b)}
+function wDraw(){wc.forEach((b,i)=>b.textContent=i===wM?'🐹':'')}
+function wInfo(){$('#wm').textContent='Score: '+ws+' · Time: '+wt}
+function wStart(){wStop();ws=0;wt=30;wOn=true;wInfo();wI=setInterval(()=>{wt--;wM=Math.floor(Math.random()*9);wDraw();wInfo();if(wt<=0){wStop();$('#wm').textContent='Time’s up! Score: '+ws}},900)}
+function wStop(){clearInterval(wI);wOn=false;wM=-1;wDraw()}
+
+tReset();gReset();mReset();sn=[{x:7,y:7}];fd={x:10,y:7};dx=1;dy=0;sDraw();show(0);
+</script>
+</body>
+</html>
